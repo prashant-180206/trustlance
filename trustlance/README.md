@@ -73,3 +73,33 @@ export default defineConfig([
 ])
 
 ```
+
+## Local IPFS node (Helia)
+
+Milestone proof documents are uploaded to a local [Helia](https://github.com/ipfs/helia)
+node instead of being referenced by an external link. Only the resulting CID is
+stored in the escrow contract.
+
+1. Install the new dependencies: `pnpm install`
+2. Start the IPFS node in a second terminal (keep it running): `pnpm ipfs`
+3. Start the app as usual: `pnpm dev`
+
+The node listens on `http://127.0.0.1:8787` and keeps blocks in `.ipfs/blocks`.
+It exposes:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/health` | node status |
+| `POST` | `/api/v1/add?filename=<name>&type=<mime>` | add raw file bytes, returns the CID |
+| `GET` | `/api/v1/info/:cid` | original file name/size/type |
+| `GET` | `/api/v1/cat/:cid` | stream the stored file |
+
+Optional environment variables (set them in `.env.local` or the shell):
+
+- `VITE_IPFS_API_URL` — API URL used by the frontend (default `http://127.0.0.1:8787`)
+- `IPFS_PORT` — node HTTP port (default `8787`)
+- `IPFS_HOST` — bind address (default `127.0.0.1`)
+- `IPFS_DATA_DIR` — block storage folder (default `trustlance/.ipfs`)
+- `IPFS_MAX_UPLOAD_BYTES` — max upload size (default 25 MiB)
+- `IPFS_ALLOWED_ORIGINS` — comma separated CORS origins (default: any `localhost`/`127.0.0.1` origin, on any port)
+

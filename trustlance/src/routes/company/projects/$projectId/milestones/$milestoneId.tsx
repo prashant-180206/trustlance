@@ -12,6 +12,7 @@ import {
 import { mapMilestone } from "../../../../../lib/utils/milestone";
 import { MilestoneStatus } from "../../../../../lib/utils/milestone";
 
+import { IpfsDeliverable } from "@/components/IpfsDeliverable";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -258,18 +259,14 @@ function CompanyMilestoneDetail() {
         <CardHeader>
           <CardTitle>Deliverable</CardTitle>
           <CardDescription>
-            Content identifier submitted by the
-            freelancer.
+            Proof document uploaded by the freelancer and stored on
+            the local IPFS node.
           </CardDescription>
         </CardHeader>
 
         <CardContent>
           {milestone.deliverableCID ? (
-            <div className="rounded-md border bg-muted/50 p-4">
-              <p className="break-all font-mono text-xs">
-                {milestone.deliverableCID}
-              </p>
-            </div>
+            <IpfsDeliverable cid={milestone.deliverableCID} />
           ) : (
             <p className="text-sm text-muted-foreground">
               No deliverable has been submitted yet.

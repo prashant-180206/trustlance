@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 
 import { useProjectEscrow } from "../../../../../hooks/project.hooks";
 import {
@@ -11,11 +11,20 @@ import {
 } from "../../../../../hooks/milestone.hooks";
 
 import {
+    formatFileSize,
+    MAX_PROOF_FILE_BYTES,
+    PROOF_FILE_ACCEPT,
+    uploadFileToIpfs,
+    type IpfsUpload,
+} from "../../../../../lib/ipfs";
+
+import {
     getMilestoneStatusLabel,
     mapMilestone,
     MilestoneStatus,
 } from "../../../../../lib/utils/milestone";
 
+import { IpfsDeliverable } from "@/components/IpfsDeliverable";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,7 +104,15 @@ function MilestoneDetail() {
     const raiseDispute = useRaiseDispute();
     const acceptRejection = useAcceptRejection();
 
-    const [cid, setCid] = useState("");
+    const [proofFile, setProofFile] = useState<File | null>(null);
+    const [proofUpload, setProofUpload] = useState<IpfsUpload | null>(
+        null,
+    );
+    const [proofUploadError, setProofUploadError] = useState<
+        string | null
+    >(null);
+    const [uploadProgress, setUploadProgress] = useState(0);
+    const [isUploading, setIsUploading] = useState(false);
 
     const isLoading = addressLoading || milestoneLoading;
 
@@ -142,15 +159,78 @@ function MilestoneDetail() {
         milestone.status === MilestoneStatus.Pending ||
         milestone.status === MilestoneStatus.Rejected;
 
+    const handleProofFileChange = (
+        event: ChangeEvent<HTMLInputElement>,
+    ) => {
+        const file = event.target.files?.[0] ?? null;
+
+        setProofUpload(null);
+        setProofUploadError(null);
+        setUploadProgress(0);
+
+        if (!file) {
+            setProofFile(null);
+            return;
+        }
+
+        if (file.size > MAX_PROOF_FILE_BYTES) {
+            setProofFile(null);
+            setProofUploadError(
+                `"${file.name}" is ${formatFileSize(
+                    file.size,
+                )}. The limit is ${formatFileSize(
+                    MAX_PROOF_FILE_BYTES,
+                )}.`,
+            );
+            event.target.value = "";
+            return;
+        }
+
+        setProofFile(file);
+    };
+
+    const handleUploadProof = async () => {
+        if (!proofFile) {
+            return;
+        }
+
+        setIsUploading(true);
+        setProofUploadError(null);
+        setUploadProgress(0);
+
+        try {
+            const upload = await uploadFileToIpfs(proofFile, {
+                onProgress: (loaded, total) => {
+                    setUploadProgress(
+                        total > 0
+                            ? Math.round((loaded / total) * 100)
+                            : 0,
+                    );
+                },
+            });
+
+            setProofUpload(upload);
+            setUploadProgress(100);
+        } catch (error) {
+            setProofUploadError(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to upload the proof document to the local IPFS node.",
+            );
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
     const handleSubmit = () => {
-        if (!projectAddress || !cid.trim()) {
+        if (!projectAddress || !proofUpload) {
             return;
         }
 
         submitMilestone.mutate({
             projectAddress,
             index: BigInt(milestoneId),
-            cid: cid.trim(),
+            cid: proofUpload.cid,
         });
     };
 
@@ -292,17 +372,15 @@ function MilestoneDetail() {
                         <CardTitle>Submitted deliverable</CardTitle>
 
                         <CardDescription>
-                            The IPFS content identifier currently
-                            associated with this milestone.
+                            The proof document currently stored on
+                            the local IPFS node for this milestone.
                         </CardDescription>
                     </CardHeader>
 
                     <CardContent>
-                        <div className="rounded-md border bg-muted/50 p-4">
-                            <p className="break-all font-mono text-xs">
-                                {milestone.deliverableCID}
-                            </p>
-                        </div>
+                        <IpfsDeliverable
+                            cid={milestone.deliverableCID}
+                        />
                     </CardContent>
                 </Card>
             )}
@@ -319,34 +397,94 @@ function MilestoneDetail() {
                         </CardTitle>
 
                         <CardDescription>
-                            Submit the IPFS CID containing your
-                            completed work.
+                            Upload the document that proves this
+                            milestone is complete. It is stored on
+                            your local Helia IPFS node and only its
+                            CID is written to the escrow contract.
                         </CardDescription>
                     </CardHeader>
 
                     <CardContent className="space-y-5">
                         <div className="space-y-2">
-                            <Label htmlFor="cid">
-                                IPFS CID
+                            <Label htmlFor="proof-file">
+                                Proof document
                             </Label>
 
                             <Input
-                                id="cid"
-                                value={cid}
-                                onChange={(event) =>
-                                    setCid(event.target.value)
-                                }
-                                placeholder="Qm... or bafy..."
+                                id="proof-file"
+                                type="file"
+                                accept={PROOF_FILE_ACCEPT}
+                                onChange={handleProofFileChange}
                                 disabled={
-                                    actionPending
+                                    actionPending ||
+                                    isUploading
                                 }
                             />
 
                             <p className="text-xs text-muted-foreground">
-                                Enter the CID of the content you
-                                have uploaded to IPFS.
+                                PDF, document, archive, image or text
+                                file up to {formatFileSize(
+                                    MAX_PROOF_FILE_BYTES,
+                                )}.
                             </p>
                         </div>
+
+                        {proofFile && !proofUpload && (
+                            <div className="flex flex-wrap items-center gap-3">
+                                <Button
+                                    variant="secondary"
+                                    onClick={handleUploadProof}
+                                    disabled={
+                                        isUploading ||
+                                        actionPending
+                                    }
+                                >
+                                    {isUploading
+                                        ? `Uploading... ${uploadProgress}%`
+                                        : "Upload to local IPFS"}
+                                </Button>
+
+                                {isUploading && (
+                                    <div className="h-2 min-w-40 flex-1 overflow-hidden rounded-full bg-muted">
+                                        <div
+                                            className="h-full bg-primary transition-all"
+                                            style={{
+                                                width: `${uploadProgress}%`,
+                                            }}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {proofUpload && (
+                            <div className="space-y-1 rounded-md border bg-muted/50 p-4">
+                                <p className="break-all text-sm font-medium">
+                                    {proofUpload.name}
+                                </p>
+
+                                <p className="break-all font-mono text-xs text-muted-foreground">
+                                    {proofUpload.cid}
+                                </p>
+
+                                <p className="text-xs text-muted-foreground">
+                                    {proofUpload.type ||
+                                        "application/octet-stream"}
+                                    {" · "}
+                                    {formatFileSize(
+                                        proofUpload.size,
+                                    )}
+                                </p>
+                            </div>
+                        )}
+
+                        {proofUploadError && (
+                            <Alert variant="destructive">
+                                <AlertDescription>
+                                    {proofUploadError}
+                                </AlertDescription>
+                            </Alert>
+                        )}
 
                         {submitMilestone.error && (
                             <Alert variant="destructive">
@@ -375,7 +513,8 @@ function MilestoneDetail() {
                                 onClick={handleSubmit}
                                 disabled={
                                     !projectAddress ||
-                                    !cid.trim() ||
+                                    !proofUpload ||
+                                    isUploading ||
                                     submitMilestone.isPending
                                 }
                             >
