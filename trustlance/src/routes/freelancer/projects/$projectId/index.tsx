@@ -159,6 +159,8 @@ function FreelancerProject() {
   ) => {
     event.preventDefault();
 
+    alert("Application Submitted")
+
     if (!user?.id) {
       return;
     }

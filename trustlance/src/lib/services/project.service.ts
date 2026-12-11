@@ -8,6 +8,15 @@ import type { Tables } from "../supabase/types";
 import { blockchainService } from "./blockchain.service";
 
 type Project = Tables<"projects">;
+type ProjectStatus = Project["status"];
+
+const PROJECT_STATUS_TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
+    draft: ["open", "cancelled"],
+    open: ["in_progress", "cancelled"],
+    in_progress: ["completed", "cancelled"],
+    completed: [],
+    cancelled: [],
+};
 
 export type CreateProjectData = {
     title: string;
@@ -98,7 +107,8 @@ export class ProjectService {
         } = await supabase
             .from("projects")
             .select("*, company_profiles(company_name)")
-            .eq("status", "open")
+            // Include cancelled (and other visible statuses) so projects remain visible in the UI.
+            .in("status", ["open", "in_progress", "completed", "cancelled"])
             .order("created_at", {
                 ascending: false,
             });
@@ -146,6 +156,58 @@ export class ProjectService {
         }
 
         return data || [];
+    }
+
+    async updateProjectStatus(
+        projectId: string,
+        status: ProjectStatus,
+    ): Promise<Project> {
+        const project = await this.getProjectById(projectId);
+
+        if (project.status === status) {
+            return project;
+        }
+
+        const allowedTransitions = PROJECT_STATUS_TRANSITIONS[project.status] ?? [];
+        if (!allowedTransitions.includes(status)) {
+            throw new Error(
+                `Invalid project status transition: ${project.status} -> ${status}`,
+            );
+        }
+
+        const { data, error } = await supabase
+            .from("projects")
+            .update({
+                status,
+                updated_at: new Date().toISOString(),
+            })
+            .eq("id", projectId)
+            .select("*, company_profiles(company_name)")
+            .single();
+
+        if (error) {
+            throw error;
+        }
+
+        return data;
+    }
+
+    private async transitionProjectStatus(
+        projectId: string,
+        status: ProjectStatus,
+    ): Promise<Project | null> {
+        const project = await this.getProjectById(projectId);
+
+        if (project.status === status) {
+            return project;
+        }
+
+        const allowedTransitions = PROJECT_STATUS_TRANSITIONS[project.status] ?? [];
+        if (!allowedTransitions.includes(status)) {
+            return null;
+        }
+
+        return this.updateProjectStatus(projectId, status);
     }
 
     // GET PROJECT FREELANCER
@@ -314,6 +376,13 @@ export class ProjectService {
                 freelancerWallet,
             );
 
+        await blockchainService.waitForTransaction(
+            awardTransaction,
+        );
+
+        // Funding + award means work can begin, so move the project into progress.
+        await this.transitionProjectStatus(projectId, "in_progress");
+
         return {
             fundTransaction,
             awardTransaction,
@@ -323,6 +392,86 @@ export class ProjectService {
 
 
 
+
+    // ============================================================
+    // STATUS SYNC / COMPLETION
+    // ============================================================
+
+    /**
+     * Derives and applies the project status from on-chain escrow state.
+     * - cancelled on-chain => cancelled
+     * - funded and not cancelled => in_progress (unless already completed)
+     * - funded, not cancelled, and all milestones approved/paid => completed
+     *
+     * This is safe to call repeatedly; invalid/no-op transitions are ignored.
+     */
+    async syncProjectStatus(projectId: string): Promise<Project> {
+        const project = await this.getProjectById(projectId);
+        const escrowAddress = project.escrow_address as Address | null;
+
+        if (!escrowAddress) {
+            // No escrow means nothing on-chain to derive from.
+            return project;
+        }
+
+        const escrowStatus = await blockchainService.getEscrowStatus(escrowAddress);
+
+        if (escrowStatus.cancelled) {
+            return (await this.transitionProjectStatus(projectId, "cancelled")) ?? (await this.getProjectById(projectId));
+        }
+
+        if (!escrowStatus.funded) {
+            return project;
+        }
+
+        // Funded escrow means the project is at least in progress.
+        let current = project;
+        if (current.status === "open") {
+            current = (await this.transitionProjectStatus(projectId, "in_progress")) ?? current;
+        }
+
+        const milestoneCount = await blockchainService.getMilestoneCount(escrowAddress);
+        if (milestoneCount === 0n) {
+            return current;
+        }
+
+        let allApproved = true;
+        for (let index = 0n; index < milestoneCount; index++) {
+            const milestone = await blockchainService.getMilestone(escrowAddress, index);
+            const status = Number(milestone[2]);
+            // MilestoneStatus: Pending=0, Submitted=1, Approved=2, Rejected=3, Disputed=4, Paid=5, Refunded=6
+            // "Approved" on-chain is immediately followed by Paid in the contract; treat both as approved.
+            const isApproved = status === 2 || status === 5;
+            if (!isApproved) {
+                allApproved = false;
+                break;
+            }
+        }
+
+        if (allApproved) {
+            return (await this.transitionProjectStatus(projectId, "completed")) ?? (await this.getProjectById(projectId));
+        }
+
+        return current;
+    }
+
+    async syncProjectStatusByEscrowAddress(escrowAddress: Address): Promise<Project | null> {
+        const { data, error } = await supabase
+            .from("projects")
+            .select("id")
+            .eq("escrow_address", escrowAddress)
+            .maybeSingle();
+
+        if (error) {
+            throw error;
+        }
+
+        if (!data?.id) {
+            return null;
+        }
+
+        return this.syncProjectStatus(data.id);
+    }
 
     // ============================================================
     // CANCELLATION
@@ -335,9 +484,20 @@ export class ProjectService {
         const escrowAddress =
             await this.getProjectEscrow(projectId);
 
-        return blockchainService.requestCancellation(
+        const hash = await blockchainService.requestCancellation(
             escrowAddress,
         );
+
+        // Mutual cancellation refunds immediately when the second party confirms.
+        // Wait for confirmation, then sync status from chain (may become cancelled).
+        await blockchainService.waitForTransaction(hash);
+        try {
+            await this.syncProjectStatus(projectId);
+        } catch {
+            // Status sync is best-effort; the on-chain cancellation already succeeded.
+        }
+
+        return hash;
     }
 
 
@@ -348,9 +508,14 @@ export class ProjectService {
         const escrowAddress =
             await this.getProjectEscrow(projectId);
 
-        return blockchainService.cancelProjectBeforeAward(
+        const hash = await blockchainService.cancelProjectBeforeAward(
             escrowAddress,
         );
+
+        await blockchainService.waitForTransaction(hash);
+        await this.transitionProjectStatus(projectId, "cancelled");
+
+        return hash;
     }
 }
 

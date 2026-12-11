@@ -97,6 +97,10 @@ function CompanyProjects() {
             projects?.filter(
                 (project) => project.status === "completed",
             ).length ?? 0,
+        cancelled:
+            projects?.filter(
+                (project) => project.status === "cancelled",
+            ).length ?? 0,
     };
 
     return (
@@ -216,6 +220,21 @@ function CompanyProjects() {
                                 >
                                     Completed (
                                     {statusCounts.completed})
+                                </Button>
+
+                                <Button
+                                    variant={
+                                        statusFilter === "cancelled"
+                                            ? "default"
+                                            : "outline"
+                                    }
+                                    size="sm"
+                                    onClick={() =>
+                                        setStatusFilter("cancelled")
+                                    }
+                                >
+                                    Cancelled (
+                                    {statusCounts.cancelled})
                                 </Button>
                             </div>
                         </CardContent>

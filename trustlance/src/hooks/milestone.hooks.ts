@@ -9,6 +9,9 @@ import {
 import type { Address, Hash } from "viem";
 
 import { MilestoneService } from "../lib/services/milestone.service";
+import { blockchainService } from "../lib/services/blockchain.service";
+import { projectService } from "../lib/services/project.service";
+import { projectKeys } from "./project.hooks";
 
 
 // ============================================================
@@ -53,6 +56,37 @@ function getMilestoneService(
     projectAddress: Address,
 ): MilestoneService {
     return new MilestoneService(projectAddress);
+}
+
+async function syncProjectStatusFromEscrow(
+    queryClient: ReturnType<typeof useQueryClient>,
+    projectAddress: Address,
+) {
+    try {
+        const project =
+            await projectService.syncProjectStatusByEscrowAddress(projectAddress);
+
+        if (project) {
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.detail(project.id),
+            });
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.lists(),
+            });
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.company(project.company_id),
+            });
+        } else {
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.all,
+            });
+        }
+    } catch {
+        // Best-effort: on-chain milestone action already succeeded.
+        queryClient.invalidateQueries({
+            queryKey: projectKeys.all,
+        });
+    }
 }
 
 
@@ -235,15 +269,20 @@ export function useApproveMilestone(): UseMutationResult<
         useQueryClient();
 
     return useMutation({
-        mutationFn: ({
+        mutationFn: async ({
             projectAddress,
             index,
-        }) =>
-            getMilestoneService(
+        }) => {
+            const hash = await getMilestoneService(
                 projectAddress,
-            ).approve(index),
+            ).approve(index);
 
-        onSuccess: (_, variables) => {
+            // Approval pays out on-chain; wait so status sync reads the updated milestone state.
+            await blockchainService.waitForTransaction(hash);
+            return hash;
+        },
+
+        onSuccess: async (_, variables) => {
             queryClient.invalidateQueries({
                 queryKey:
                     milestoneKeys.list(
@@ -258,6 +297,9 @@ export function useApproveMilestone(): UseMutationResult<
                         variables.index,
                     ),
             });
+
+            // Mark project completed when all milestones are approved (paid).
+            await syncProjectStatusFromEscrow(queryClient, variables.projectAddress);
         },
     });
 }
@@ -276,15 +318,19 @@ export function useAutoApproveMilestone(): UseMutationResult<
         useQueryClient();
 
     return useMutation({
-        mutationFn: ({
+        mutationFn: async ({
             projectAddress,
             index,
-        }) =>
-            getMilestoneService(
+        }) => {
+            const hash = await getMilestoneService(
                 projectAddress,
-            ).autoApprove(index),
+            ).autoApprove(index);
 
-        onSuccess: (_, variables) => {
+            await blockchainService.waitForTransaction(hash);
+            return hash;
+        },
+
+        onSuccess: async (_, variables) => {
             queryClient.invalidateQueries({
                 queryKey:
                     milestoneKeys.list(
@@ -299,6 +345,8 @@ export function useAutoApproveMilestone(): UseMutationResult<
                         variables.index,
                     ),
             });
+
+            await syncProjectStatusFromEscrow(queryClient, variables.projectAddress);
         },
     });
 }
@@ -440,15 +488,19 @@ export function useAcceptRejection(): UseMutationResult<
         useQueryClient();
 
     return useMutation({
-        mutationFn: ({
+        mutationFn: async ({
             projectAddress,
             index,
-        }) =>
-            getMilestoneService(
+        }) => {
+            const hash = await getMilestoneService(
                 projectAddress,
-            ).acceptRejection(index),
+            ).acceptRejection(index);
 
-        onSuccess: (_, variables) => {
+            await blockchainService.waitForTransaction(hash);
+            return hash;
+        },
+
+        onSuccess: async (_, variables) => {
             queryClient.invalidateQueries({
                 queryKey:
                     milestoneKeys.list(
@@ -463,6 +515,9 @@ export function useAcceptRejection(): UseMutationResult<
                         variables.index,
                     ),
             });
+
+            // Accepting a rejection refunds the milestone; if all milestones are now resolved, mark completed.
+            await syncProjectStatusFromEscrow(queryClient, variables.projectAddress);
         },
     });
 }
@@ -481,15 +536,19 @@ export function useAutoResolveDispute(): UseMutationResult<
         useQueryClient();
 
     return useMutation({
-        mutationFn: ({
+        mutationFn: async ({
             projectAddress,
             index,
-        }) =>
-            getMilestoneService(
+        }) => {
+            const hash = await getMilestoneService(
                 projectAddress,
-            ).autoResolveDispute(index),
+            ).autoResolveDispute(index);
 
-        onSuccess: (_, variables) => {
+            await blockchainService.waitForTransaction(hash);
+            return hash;
+        },
+
+        onSuccess: async (_, variables) => {
             queryClient.invalidateQueries({
                 queryKey:
                     milestoneKeys.list(
@@ -504,6 +563,9 @@ export function useAutoResolveDispute(): UseMutationResult<
                         variables.index,
                     ),
             });
+
+            // Auto-resolve refunds; sync so fully-resolved projects become completed.
+            await syncProjectStatusFromEscrow(queryClient, variables.projectAddress);
         },
     });
 }

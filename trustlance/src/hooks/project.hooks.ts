@@ -140,6 +140,43 @@ export function useProjectBlockchainStatus(
 
 
 // ============================================================
+// SYNC PROJECT STATUS (from on-chain escrow state)
+// ============================================================
+
+export type SyncProjectStatusVariables = {
+    projectId: string;
+};
+
+export function useSyncProjectStatus(): UseMutationResult<
+    Project,
+    Error,
+    SyncProjectStatusVariables
+> {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ projectId }) =>
+            projectService.syncProjectStatus(projectId),
+
+        onSuccess: (project) => {
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.detail(project.id),
+            });
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.lists(),
+            });
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.company(project.company_id),
+            });
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.blockchainStatus(project.id),
+            });
+        },
+    });
+}
+
+
+// ============================================================
 // CREATE PROJECT
 // ============================================================
 
@@ -276,6 +313,11 @@ export function useFundProject(): UseMutationResult<
                         variables.projectId,
                     ),
             });
+
+            // Funding moves the project to in_progress; refresh all project views.
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.all,
+            });
         },
     });
 }
@@ -312,6 +354,13 @@ export function useRequestCancellation(): UseMutationResult<
                     projectKeys.blockchainStatus(
                         variables.projectId,
                     ),
+            });
+            // A mutual cancellation can finalize on-chain; sync may flip status to cancelled.
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.detail(variables.projectId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: projectKeys.lists(),
             });
         },
     });
