@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
+import { AiTextarea } from "@/components/AiTextarea";
 import {
     buildPdf,
     PDF_PAGE_SIZES,
@@ -40,8 +40,20 @@ import {
     type PdfTextBlock,
 } from "@/lib/pdf/document";
 
+export type ProofDocumentAiContext = {
+    projectTitle?: string;
+    projectDescription?: string | null;
+    projectBudget?: number | null;
+    projectDeadline?: string | null;
+    milestoneIndex?: number;
+    milestoneDescription?: string | null;
+    milestoneAmount?: string | null;
+    milestoneStatus?: string | null;
+};
+
 type ProofDocumentEditorProps = {
     suggestedTitle?: string;
+    aiContext?: ProofDocumentAiContext;
     onGenerate: (file: File) => void;
     onClose: () => void;
 };
@@ -51,8 +63,71 @@ const DEFAULT_TEXT_SIZE = 12;
 const EMPTY_TEXT_PLACEHOLDER =
     "Describe the work you completed, add notes, links, or supporting details...";
 
+function truncate(value: string, maxLength: number): string {
+    const trimmed = value.trim();
+
+    return trimmed.length > maxLength
+        ? `${trimmed.slice(0, maxLength - 1)}…`
+        : trimmed;
+}
+
+function buildProofAiHint(
+    context: ProofDocumentAiContext | undefined,
+): string | undefined {
+    if (!context) {
+        return undefined;
+    }
+
+    const parts: string[] = [];
+
+    if (context.projectTitle) {
+        parts.push(`Project title: ${context.projectTitle}`);
+    }
+
+    if (context.projectDescription) {
+        parts.push(
+            `Project description: ${truncate(context.projectDescription, 600)}`,
+        );
+    }
+
+    if (
+        context.projectBudget !== null &&
+        context.projectBudget !== undefined
+    ) {
+        parts.push(`Project budget: ${context.projectBudget} ETH`);
+    }
+
+    if (context.projectDeadline) {
+        parts.push(`Project deadline: ${context.projectDeadline}`);
+    }
+
+    if (context.milestoneIndex !== undefined) {
+        parts.push(`Milestone: ${context.milestoneIndex + 1}`);
+    }
+
+    if (context.milestoneDescription) {
+        parts.push(
+            `Milestone deliverable: ${truncate(
+                context.milestoneDescription,
+                400,
+            )}`,
+        );
+    }
+
+    if (context.milestoneAmount) {
+        parts.push(`Milestone payment: ${context.milestoneAmount}`);
+    }
+
+    if (context.milestoneStatus) {
+        parts.push(`Milestone status: ${context.milestoneStatus}`);
+    }
+
+    return parts.length > 0 ? parts.join("\n") : undefined;
+}
+
 export function ProofDocumentEditor({
     suggestedTitle,
+    aiContext,
     onGenerate,
     onClose,
 }: ProofDocumentEditorProps) {
@@ -86,6 +161,7 @@ export function ProofDocumentEditor({
         page.blocks.find((block) => block.id === selectedId) ??
         null;
     const scale = (previewWidth || 560) / pageSize.width;
+    const proofAiHint = buildProofAiHint(aiContext);
 
     useEffect(() => {
         const node = previewRef.current;
@@ -562,7 +638,7 @@ export function ProofDocumentEditor({
                     <div className="min-h-0 overflow-auto bg-muted/40 p-4 sm:p-6">
                         <div
                             ref={previewRef}
-                            className="mx-auto w-full max-w-[600px]"
+                            className="mx-auto w-full max-w-150"
                         >
                             <div
                                 className="relative mx-auto bg-white shadow-lg ring-1 ring-black/10"
@@ -662,6 +738,7 @@ export function ProofDocumentEditor({
                             {selectedBlock ? (
                                 <BlockInspector
                                     block={selectedBlock}
+                                    aiHint={proofAiHint}
                                     pageWidth={pageSize.width}
                                     onChange={replaceBlock}
                                     onDelete={() =>
@@ -815,12 +892,14 @@ function EditableBlock({
 
 function BlockInspector({
     block,
+    aiHint,
     pageWidth,
     onChange,
     onDelete,
     onLayerChange,
 }: {
     block: PdfBlock;
+    aiHint?: string;
     pageWidth: number;
     onChange: (block: PdfBlock) => void;
     onDelete: () => void;
@@ -904,15 +983,17 @@ function BlockInspector({
             <div className="space-y-2">
                 <Label htmlFor="text-content">Content</Label>
 
-                <Textarea
+                <AiTextarea
                     id="text-content"
                     value={block.text}
-                    onChange={(event) =>
+                    onValueChange={(text) =>
                         onChange({
                             ...block,
-                            text: event.target.value,
+                            text,
                         })
                     }
+                    aiContext="proof-document"
+                    aiHint={aiHint}
                     placeholder={EMPTY_TEXT_PLACEHOLDER}
                     className="min-h-24"
                 />
@@ -1112,7 +1193,7 @@ function createInitialModel(
         suggestedTitle?.trim() || "Proof of work";
 
     return {
-        title: `${title} - proof of work`,
+        title,
         pageSize: "a4",
         pages: [
             {

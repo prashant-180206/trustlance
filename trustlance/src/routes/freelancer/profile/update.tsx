@@ -19,7 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { AiTextarea } from "@/components/AiTextarea";
 
 export const Route = createFileRoute(
   "/freelancer/profile/update",
@@ -188,14 +188,14 @@ function FreelancerProfileNew() {
                 Bio
               </Label>
 
-              <Textarea
+              <AiTextarea
                 id="bio"
                 value={bio}
-                onChange={(event) =>
-                  setBio(
-                    event.target.value,
-                  )
-                }
+                onValueChange={setBio}
+                aiContext="freelancer-bio"
+                aiHint={`Headline: ${
+                  headline.trim() || "not set"
+                }.`}
                 placeholder="Tell clients about yourself, your skills, and the type of work you enjoy..."
                 className="min-h-36 resize-y"
               />
@@ -207,14 +207,14 @@ function FreelancerProfileNew() {
                 Experience
               </Label>
 
-              <Textarea
+              <AiTextarea
                 id="experience"
                 value={experience}
-                onChange={(event) =>
-                  setExperience(
-                    event.target.value,
-                  )
-                }
+                onValueChange={setExperience}
+                aiContext="freelancer-experience"
+                aiHint={`Headline: ${
+                  headline.trim() || "not set"
+                }.`}
                 placeholder="Describe your professional experience..."
                 className="min-h-28 resize-y"
               />

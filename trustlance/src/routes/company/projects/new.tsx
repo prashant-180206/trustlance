@@ -16,7 +16,7 @@ import {
 } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
-import { Textarea } from "../../../components/ui/textarea";
+import { AiTextarea } from "../../../components/AiTextarea";
 
 export const Route = createFileRoute("/company/projects/new")({
   component: NewProject,
@@ -132,12 +132,18 @@ function NewProject() {
                   Description
                 </Label>
 
-                <Textarea
+                <AiTextarea
                   id="description"
                   value={description}
-                  onChange={(event) =>
-                    setDescription(event.target.value)
-                  }
+                  onValueChange={setDescription}
+                  aiContext="project-description"
+                  aiHint={`Project title: ${
+                    title.trim() || "not set"
+                  }. Budget: ${
+                    budget ? `${budget} ETH` : "not set"
+                  }. Deadline: ${
+                    deadline || "not set"
+                  }.`}
                   placeholder="Describe the work, requirements, deliverables, and any important expectations..."
                   className="min-h-36 resize-y"
                   required

@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
+import { AiTextarea } from "@/components/AiTextarea";
 
 export const Route = createFileRoute(
   "/freelancer/projects/$projectId/",
@@ -504,14 +504,16 @@ function FreelancerProject() {
                     Proposal
                   </Label>
 
-                  <Textarea
+                  <AiTextarea
                     id="proposal"
                     value={proposal}
-                    onChange={(event) =>
-                      setProposal(
-                        event.target.value,
-                      )
-                    }
+                    onValueChange={setProposal}
+                    aiContext="proposal"
+                    aiHint={`Project: ${project.title}. Budget: ${formatBudget(
+                      project.budget,
+                    )}. Deadline: ${formatDeadline(
+                      project.deadline,
+                    )}.`}
                     placeholder="Explain your experience, approach, and why you're a good fit..."
                     rows={7}
                     required

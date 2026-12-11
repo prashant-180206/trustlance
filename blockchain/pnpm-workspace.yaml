@@ -1,3 +1,3 @@
 allowBuilds:
-  '@foundry-rs/anvil': set this to true or false
+  '@foundry-rs/anvil': false
   esbuild: true

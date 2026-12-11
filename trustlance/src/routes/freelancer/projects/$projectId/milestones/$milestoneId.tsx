@@ -2,7 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FilePlus2 } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
 
-import { useProjectEscrow } from "../../../../../hooks/project.hooks";
+import {
+    useProject,
+    useProjectEscrow,
+} from "../../../../../hooks/project.hooks";
 import {
     useAcceptRejection,
     useAutoApproveMilestone,
@@ -91,6 +94,8 @@ function MilestoneDetail() {
         isLoading: addressLoading,
         error: addressError,
     } = useProjectEscrow(projectId);
+
+    const projectQuery = useProject(projectId);
 
     const {
         data: milestoneTuple,
@@ -190,6 +195,27 @@ function MilestoneDetail() {
         }
 
         setProofFile(file);
+    };
+
+    const handleEditorDocument = (file: File) => {
+        setIsEditorOpen(false);
+        setProofUpload(null);
+        setUploadProgress(0);
+
+        if (file.size > MAX_PROOF_FILE_BYTES) {
+            setProofFile(null);
+            setProofUploadError(
+                `The generated document is ${formatFileSize(
+                    file.size,
+                )}. The limit is ${formatFileSize(
+                    MAX_PROOF_FILE_BYTES,
+                )}. Try fewer or smaller images.`,
+            );
+            return;
+        }
+
+        setProofFile(file);
+        setProofUploadError(null);
     };
 
     const handleUploadProof = async () => {
@@ -689,14 +715,26 @@ function MilestoneDetail() {
             {isEditorOpen && (
                 <ProofDocumentEditor
                     suggestedTitle={milestone.description}
-                    onClose={() => setIsEditorOpen(false)}
-                    onGenerate={(file) => {
-                        setProofFile(file);
-                        setProofUpload(null);
-                        setProofUploadError(null);
-                        setUploadProgress(0);
-                        setIsEditorOpen(false);
+                    aiContext={{
+                        projectTitle: projectQuery.data?.title,
+                        projectDescription:
+                            projectQuery.data?.description,
+                        projectBudget: projectQuery.data?.budget,
+                        projectDeadline:
+                            projectQuery.data?.deadline,
+                        milestoneIndex: Number(milestoneId),
+                        milestoneDescription:
+                            milestone.description,
+                        milestoneAmount: formatEth(
+                            milestone.amount,
+                        ),
+                        milestoneStatus:
+                            getMilestoneStatusLabel(
+                                milestone.status,
+                            ),
                     }}
+                    onClose={() => setIsEditorOpen(false)}
+                    onGenerate={handleEditorDocument}
                 />
             )}
         </div>

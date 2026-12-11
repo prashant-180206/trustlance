@@ -11,7 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { AiTextarea } from "@/components/AiTextarea";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
@@ -171,14 +171,16 @@ function CompanyProfileNew() {
                                 Description
                             </Label>
 
-                            <Textarea
+                            <AiTextarea
                                 id="description"
                                 value={description}
-                                onChange={(event) =>
-                                    setDescription(
-                                        event.target.value,
-                                    )
-                                }
+                                onValueChange={setDescription}
+                                aiContext="company-description"
+                                aiHint={`Company name: ${
+                                    companyName.trim() || "not set"
+                                }. Industry: ${
+                                    industry.trim() || "not set"
+                                }.`}
                                 placeholder="Tell freelancers about your company..."
                                 className="min-h-32 resize-y"
                             />

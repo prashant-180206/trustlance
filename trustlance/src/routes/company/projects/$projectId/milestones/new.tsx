@@ -30,7 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
+import { AiTextarea } from "@/components/AiTextarea";
 
 
 export const Route = createFileRoute(
@@ -371,18 +371,26 @@ function NewMilestones() {
                       Deliverable
                     </Label>
 
-                    <Textarea
+                    <AiTextarea
                       id={`description-${index}`}
                       value={
                         milestone.description
                       }
-                      onChange={(event) =>
+                      onValueChange={(next) =>
                         updateMilestone(
                           index,
                           "description",
-                          event.target.value,
+                          next,
                         )
                       }
+                      aiContext="milestone-deliverable"
+                      aiHint={`Milestone ${
+                        index + 1
+                      }. Payment: ${
+                        milestone.amount
+                          ? `${milestone.amount} ETH`
+                          : "not set"
+                      }.`}
                       placeholder="Describe what the freelancer needs to deliver..."
                       rows={4}
                     />

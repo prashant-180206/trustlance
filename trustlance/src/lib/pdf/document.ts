@@ -337,7 +337,6 @@ function wrapText(
 
             if (line) {
                 lines.push(line);
-                line = "";
             }
 
             if (measure(word, fontSize, bold) <= maxWidth) {

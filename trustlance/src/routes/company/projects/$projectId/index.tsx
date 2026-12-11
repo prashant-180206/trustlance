@@ -26,7 +26,7 @@ import {
 import { Input } from "../../../../components/ui/input";
 import { Label } from "../../../../components/ui/label";
 import { Separator } from "../../../../components/ui/separator";
-import { Textarea } from "../../../../components/ui/textarea";
+import { AiTextarea } from "../../../../components/AiTextarea";
 
 export const Route = createFileRoute(
   "/company/projects/$projectId/",
@@ -546,19 +546,29 @@ function CompanyProject() {
                         Description
                       </Label>
 
-                      <Textarea
+                      <AiTextarea
                         id={`milestone-description-${index}`}
                         placeholder="Describe what will be delivered..."
                         value={
                           milestone.description
                         }
-                        onChange={(event) =>
+                        onValueChange={(next) =>
                           updateMilestone(
                             index,
                             "description",
-                            event.target.value,
+                            next,
                           )
                         }
+                        aiContext="milestone-deliverable"
+                        aiHint={`Project: ${
+                          project.title
+                        }. Milestone ${
+                          index + 1
+                        }. Amount: ${
+                          milestone.amount
+                            ? `${milestone.amount} ETH`
+                            : "not set"
+                        }.`}
                         className="min-h-24"
                         disabled={!canFund}
                       />
