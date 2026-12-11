@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FilePlus2 } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
 
 import { useProjectEscrow } from "../../../../../hooks/project.hooks";
@@ -25,6 +26,7 @@ import {
 } from "../../../../../lib/utils/milestone";
 
 import { IpfsDeliverable } from "@/components/IpfsDeliverable";
+import { ProofDocumentEditor } from "@/components/ProofDocumentEditor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -113,6 +115,7 @@ function MilestoneDetail() {
     >(null);
     const [uploadProgress, setUploadProgress] = useState(0);
     const [isUploading, setIsUploading] = useState(false);
+    const [isEditorOpen, setIsEditorOpen] = useState(false);
 
     const isLoading = addressLoading || milestoneLoading;
 
@@ -427,10 +430,45 @@ function MilestoneDetail() {
                                     MAX_PROOF_FILE_BYTES,
                                 )}.
                             </p>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                        setIsEditorOpen(true)
+                                    }
+                                    disabled={
+                                        actionPending ||
+                                        isUploading
+                                    }
+                                >
+                                    <FilePlus2 />
+                                    Create PDF in editor
+                                </Button>
+
+                                <span className="text-xs text-muted-foreground">
+                                    Compose a new PDF with text and
+                                    images, then upload it below.
+                                </span>
+                            </div>
                         </div>
 
                         {proofFile && !proofUpload && (
                             <div className="flex flex-wrap items-center gap-3">
+                                <div className="min-w-0 flex-1 rounded-md border bg-muted/40 px-3 py-2">
+                                    <p className="truncate text-sm font-medium">
+                                        {proofFile.name}
+                                    </p>
+
+                                    <p className="text-xs text-muted-foreground">
+                                        {formatFileSize(
+                                            proofFile.size,
+                                        )}
+                                    </p>
+                                </div>
+
                                 <Button
                                     variant="secondary"
                                     onClick={handleUploadProof}
@@ -647,6 +685,20 @@ function MilestoneDetail() {
                         </AlertDescription>
                     </Alert>
                 )}
+
+            {isEditorOpen && (
+                <ProofDocumentEditor
+                    suggestedTitle={milestone.description}
+                    onClose={() => setIsEditorOpen(false)}
+                    onGenerate={(file) => {
+                        setProofFile(file);
+                        setProofUpload(null);
+                        setProofUploadError(null);
+                        setUploadProgress(0);
+                        setIsEditorOpen(false);
+                    }}
+                />
+            )}
         </div>
 
     );
