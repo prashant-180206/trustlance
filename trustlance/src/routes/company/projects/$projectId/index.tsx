@@ -874,11 +874,9 @@ function formatEth(amount: bigint) {
 function formatAmount(amount: number | null) {
   if (amount === null) return "—";
 
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "ETH",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return `${amount.toLocaleString("en-US", {
+    maximumFractionDigits: 6,
+  })} ETH`;
 }
 
 function formatDate(date: string) {

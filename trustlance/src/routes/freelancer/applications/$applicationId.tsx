@@ -6,7 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
-  DollarSign,
+  Coins,
   FileText,
   XCircle,
 } from "lucide-react";
@@ -180,7 +180,7 @@ function FreelancerApplication() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <InfoItem
                   icon={
-                    <DollarSign className="h-4 w-4" />
+                    <Coins className="h-4 w-4" />
                   }
                   label="Project Budget"
                   value={formatCurrency(
@@ -191,7 +191,7 @@ function FreelancerApplication() {
 
                 <InfoItem
                   icon={
-                    <DollarSign className="h-4 w-4" />
+                    <Coins className="h-4 w-4" />
                   }
                   label="Your Proposal"
                   value={formatCurrency(
@@ -572,11 +572,9 @@ function formatCurrency(
     return "Not specified";
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return `${amount.toLocaleString("en-US", {
+    maximumFractionDigits: 6,
+  })} ETH`;
 }
 
 function formatDate(date: string) {

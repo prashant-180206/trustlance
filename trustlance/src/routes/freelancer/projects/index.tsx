@@ -26,7 +26,9 @@ function formatBudget(budget: number | null) {
     return "Budget not specified";
   }
 
-  return `ETH ${budget.toLocaleString()}`;
+  return `${budget.toLocaleString("en-US", {
+    maximumFractionDigits: 6,
+  })} ETH`;
 }
 
 function formatDeadline(deadline: string | null) {

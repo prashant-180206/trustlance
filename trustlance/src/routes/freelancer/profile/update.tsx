@@ -228,7 +228,7 @@ function FreelancerProfileNew() {
 
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                  $
+                  ETH
                 </span>
 
                 <Input
@@ -242,13 +242,13 @@ function FreelancerProfileNew() {
                       event.target.value,
                     )
                   }
-                  placeholder="50"
-                  className="pl-7"
+                  placeholder="0.5"
+                  className="pl-12"
                 />
               </div>
 
               <p className="text-xs text-muted-foreground">
-                Your expected hourly rate in USD.
+                Your expected hourly rate in ETH.
               </p>
             </div>
 

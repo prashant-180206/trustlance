@@ -135,7 +135,7 @@ function FreelancerProfile() {
               label="Hourly rate"
               value={
                 profile.hourly_rate !== null
-                  ? `$${profile.hourly_rate}/hr`
+                  ? `${profile.hourly_rate} ETH/hr`
                   : null
               }
             />

@@ -616,11 +616,9 @@ function formatCurrency(
     return "Not specified";
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return `${amount.toLocaleString("en-US", {
+    maximumFractionDigits: 6,
+  })} ETH`;
 }
 
 function formatDate(date: string) {

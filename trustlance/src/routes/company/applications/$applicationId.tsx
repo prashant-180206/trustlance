@@ -7,7 +7,7 @@ import {
   Check,
   CheckCircle2,
   Clock3,
-  DollarSign,
+  Coins,
   FileText,
   UserRound,
   X,
@@ -263,7 +263,7 @@ function CompanyApplication() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <InfoItem
                   icon={
-                    <DollarSign className="h-4 w-4" />
+                    <Coins className="h-4 w-4" />
                   }
                   label="Project Budget"
                   value={formatCurrency(
@@ -274,7 +274,7 @@ function CompanyApplication() {
 
                 <InfoItem
                   icon={
-                    <DollarSign className="h-4 w-4" />
+                    <Coins className="h-4 w-4" />
                   }
                   label="Proposed Amount"
                   value={formatCurrency(
@@ -711,11 +711,9 @@ function formatCurrency(
     return "Not specified";
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return `${amount.toLocaleString("en-US", {
+    maximumFractionDigits: 6,
+  })} ETH`;
 }
 
 function formatDate(date: string) {
